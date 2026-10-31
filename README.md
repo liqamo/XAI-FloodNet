@@ -199,6 +199,6 @@ Add the original implementation and verified environment; document dataset versi
 
 ## Author and acknowledgments
 
-**Author:** Pending author confirmation.
+**Author:** Liqa Mohammad Radwan Dumairi
 
 **Acknowledgments:** Pending confirmation of advisors, institutions, dataset citations, and other contributions. Dataset citations and license notices should be added after checking their authoritative sources and terms. No repository license is included pending review of third-party code and dataset licensing.
