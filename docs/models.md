@@ -1,20 +1,22 @@
-# Model descriptions
+# Segmentation models
 
-Three segmentation architectures are in the supplied project scope:
+All three implementations produce one raw logit per pixel. The shared trainer chooses 15 channels for native Sen1Floods11 and 2 for STURM-Flood. See the [separate 16-channel experiment](../DEM_INPUT.md).
 
-| Model | Role | Documented facts |
-|---|---|---|
-| U-Net | Baseline | Evaluated on both datasets. |
-| Swin-U-Net | Proposed model | Evaluated on both datasets. |
-| UltraLight VM-UNet | Parallel Vision Mamba model | Evaluated on both datasets. |
+| Implementation | Design | Reference |
+| --- | --- | --- |
+| [U-Net](../models/baselines/unet.py) | Convolutional encoder and decoder with skip connections | [Ronneberger et al.](https://arxiv.org/abs/1505.04597) |
+| [Swin-U-Net](../models/proposed/swin_unet.py) | Hierarchical patch tokens and shifted attention windows | [Cao et al.](https://arxiv.org/abs/2105.05537) |
+| [UltraLight VM-UNet](../models/proposed/ultralight_vm_unet.py) | Parallel vision Mamba layers adapted for raw logits | [Renkai Wu, upstream revision](https://github.com/wurenkai/UltraLight-VM-UNet/tree/27e44181b3cd5b0b2ab3ad1e3ddb8cad67368fbd) |
 
-No model implementation is included yet. Exact variants, layer configuration, input/output conventions, parameter counts, pretrained weights, implementation sources, and model-specific hyperparameters are **pending verification**. Do not infer these from architecture names.
+## Optional UltraLight environment
 
-The final supplied E0 Flood IoU values are:
+Use a separate Linux or WSL CUDA environment. Install a CUDA-enabled PyTorch build, then the main requirements. Follow the [Mamba installation guidance](https://github.com/state-spaces/mamba) for a compatible build and compiler. With the build prerequisites installed, run
 
-| Dataset | U-Net | Swin-U-Net | UltraLight VM-UNet | Highest Flood IoU |
-|---|---:|---:|---:|---|
-| Sen1Floods11 | 0.8247 | **0.8419** | 0.7927 | Swin-U-Net |
-| STURM-Flood | **0.6411** | 0.6144 | 0.5979 | U-Net |
+```sh
+python -m pip install --no-build-isolation -r requirements-ultralight.txt
+python -m pip check
+python -c "import torch, timm, mamba_ssm; assert torch.cuda.is_available()"
+python -m unittest discover -s tests -p "test_ultralight_vm_unet_contract.py" -v
+```
 
-These values are pre-post-processing. Full metrics are in [results](results.md).
+The Mamba version is unpinned because the historical snapshot does not establish a compatible build. CPU checks do not validate this environment. The [upstream MIT notice](../models/proposed/UltraLight-LICENSE.txt) applies to the adapted UltraLight code.

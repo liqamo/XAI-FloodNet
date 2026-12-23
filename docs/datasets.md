@@ -1,29 +1,29 @@
-# Dataset information
+# Preparing data for the loaders
 
-## Sen1Floods11
+Download [Sen1Floods11](https://github.com/cloudtostreet/Sen1Floods11) and [STURM-Flood](https://zenodo.org/records/12748983) from their maintainers. Review provider terms for imagery, labels and elevation separately. STURM-Flood also offers optical data. This code uses its radar tiles.
 
-The documented configuration uses 15 input channels: 13 Sentinel-2 optical channels and 2 Sentinel-1 SAR channels. Copernicus DEM GLO-30 is used for the post-processing slope filter only; it is not a model input.
+## Clean layout
 
-Documented split counts are 251 training, 86 validation, and 89 testing samples. These counts should still be checked against the original dataset manifests.
+Under each root, repeat this layout for `train`, `validation` and `test`. Each sample is a directory. All rasters in one tile must share a spatial grid.
 
-Dataset release/version, acquisition and band preprocessing, split protocol, image-mask pairing, nodata handling, spatial reference handling, license, and authoritative citation are **pending verification**.
+```text
+datasets/clean/
+  Sen1Floods11_Clean/
+    normalization.json
+    train/<tile_id>/
+      sentinel1.tif
+      sentinel2.tif
+      label.tif
+      dem.tif
+  STURM-FLOOD-Clean/
+    train/<tile_id>/
+      sentinel1.tif
+      label.tif
+      dem.tif
+```
 
-## STURM-Flood
+- **Sen1Floods11** uses 512 × 512 tiles. Supply 13 optical bands in B1 through B12 order with B8A after B8, then SAR VV and VH. The loader replaces non-finite imagery with zero before standardization. The JSON needs two objects, `means` and `stds`, each containing arrays named `S2L1C` (13 entries) and `S1GRD` (2 entries). Use the matching training statistics and nonzero standard deviations. Labels are 1 for water, 0 for background and −1 for ignored pixels.
+- **STURM-Flood** uses 128 × 128 tiles with two finite radar bands. The loader preserves released order and treats positive labels as flood. All pixels are valid. Do not infer polarization identities from channel indices.
+- **Terrain** requires a single-band aligned elevation raster even when the model uses imagery alone. Preserve CRS and affine metadata for slope estimation. The project documentation identifies Copernicus GLO-30 for Sen1Floods11 and SRTM for STURM-Flood.
 
-The documented configuration uses the two released channels identified as `channel_0` and `channel_1`. Their polarization identities are unknown here and are not inferred. SRTM is used only for post-processing slope filtering, not as a model input.
-
-Documented split counts are 15,117 training, 3,243 validation, and 3,242 testing samples. These counts should still be checked against the original dataset manifests.
-
-Dataset release/version, channel value handling, split protocol, image-mask pairing, nodata handling, spatial reference handling, license, and authoritative citation are **pending verification**.
-
-## Data handling
-
-Do not commit dataset imagery, masks, DEM tiles, or derived large artifacts. Keep data access and licensing compliant with the dataset providers' terms. Add precise citations and access instructions only after verifying the original sources.
-
-## Pending verification checklist
-
-- Dataset versions and provenance.
-- Train/validation/test split identifiers and any event-level grouping.
-- Image and mask shape, resolution, CRS, and alignment procedure.
-- Input scaling, nodata policy, and target encoding.
-- Data license and required attribution.
+The local cleaning reports list 251/86/89 and 15,117/3,243/3,242 train/validation/test tiles respectively. A separate 15-tile Bolivia split is outside the main comparison. Both cleaning reports were marked pending finalization. Counts alone cannot reconstruct split membership. The original cleaner, alignment scripts and normalization provenance are unavailable in this checkout. For new experiments record the download revision, tile IDs, transformations and training statistics.

@@ -1,204 +1,142 @@
 # XAI-FloodNet
 
-**Explainable flood segmentation from satellite imagery, with DEM-based topographic filtering applied after model inference.**
+**Explainable flood segmentation from satellite imagery**
 
-> **Research status:** This repository currently contains project documentation and verified result/configuration information supplied by the project author. Model source code, data, trained weights, experiment logs, figures, and the original execution environment have not yet been added. Implementation-specific details are marked **Pending verification**.
+Liqa Mohammad Radwan Dumairi · Final-year Computer Science (Artificial Intelligence) project · Universiti Teknikal Malaysia Melaka (UTeM)
 
-## Project overview
+Radar shadows can resemble floodwater in satellite imagery. XAI-FloodNet compares three networks for pixel-level flood mapping, tests how spatial and terrain filters affect false alarms and missed flooding, and uses SHAP to examine which image features influence model scores within labelled flood regions.
 
-XAI-FloodNet studies deep-learning segmentation of flooded areas in satellite imagery and methods for explaining model predictions. It compares a U-Net baseline, a Swin-U-Net proposed model, and UltraLight VM-UNet (Parallel Vision Mamba) on Sen1Floods11 and STURM-Flood. A separate post-processing stage applies spatial filters and DEM-derived slope filtering to predicted masks. **DEM is not a model input.**
+## Native test results
 
-## Problem statement and motivation
+Each model was trained and tested on separate splits of the same dataset. Flood-class intersection over union (IoU) is shown at the published display precision. E0 uses a sigmoid threshold of 0.5. E6 applies spatial cleanup followed by a digital elevation model (DEM) slope filter.
 
-Flood extent maps can support situational awareness, but extracting water extent from remote-sensing imagery is challenging and model predictions can be difficult to interpret. This project evaluates segmentation models across two datasets, examines GradientExplainer SHAP explanations, and documents whether spatial and terrain-aware post-processing changes predictions. Post-processing may reduce false positives, but it can also remove valid flooded regions; its effect must therefore be evaluated rather than assumed beneficial.
+| Model | Sen1Floods11 E0 | E6 | STURM-Flood E0 | E6 |
+| --- | ---: | ---: | ---: | ---: |
+| U-Net | 0.8247 | 0.8226 | **0.6411** | 0.6387 |
+| Swin-U-Net | **0.8419** | 0.8314 | 0.6144 | 0.6101 |
+| UltraLight VM-UNet | 0.7927 | 0.7886 | 0.5979 | 0.5948 |
 
-## Objectives
+Swin-U-Net led on Sen1Floods11 and U-Net led on STURM-Flood before filtering. E6 reduced false-positive counts by 5.8% to 13.6% relative to E0.
 
-1. Compare U-Net, Swin-U-Net, and UltraLight VM-UNet for flood segmentation on both datasets.
-2. Report flood-focused and class-aware segmentation metrics.
-3. Explore SHAP GradientExplainer explanations for model predictions.
-4. Evaluate median filtering, morphological opening, small-object removal, and DEM slope filtering as post-processing.
-5. Keep model inputs and post-processing inputs distinct and document the experiments reproducibly.
+The combined post-processing pipeline reduced false-positive counts across all six native evaluations, accompanied by lower recall and flood IoU. Adding DEM slope filtering after classical spatial processing produced further false-positive reductions, with a small IoU improvement observed only for UltraLight VM-UNet on STURM-Flood.
 
-## Research methodology
+The [E5 versus E6 comparison](docs/results.md#filtering-trade-off) isolates the added slope filter. It removed true positives as well as false positives, lowering flood IoU in five of six comparisons. The full E0-to-E6 change includes all spatial operations.
 
-The documented experiment has four conceptual stages:
+[All native metrics](docs/results.md) · [42 test records with confusion counts](results/metrics/native_test.csv) · [Experiment protocol](docs/methodology.md)
 
-1. Prepare dataset imagery and masks. Exact normalization, alignment, split, and nodata handling are **pending verification** against the original code and data protocol.
-2. Train each segmentation architecture with the dataset-specific input-channel count and the final configuration below.
-3. Select the best checkpoint by validation Flood IoU and evaluate native E0 predictions.
-4. Apply the defined post-processing variants to predictions, evaluate their outputs, and use SHAP GradientExplainer for model explainability. Post-processing comparison results and SHAP artifacts have not been supplied.
+## Workflow
 
-See [methodology](docs/methodology.md), [datasets](docs/datasets.md), [models](docs/models.md), [post-processing](docs/postprocessing.md), [explainability](docs/explainability.md), and [results](docs/results.md).
-
-## System architecture
-
-```text
-Satellite imagery ──> preprocessing ──> segmentation model ──> raw mask (E0)
-                                             │                     │
-                                             └─> SHAP explanation  └─> E1–E6 post-processing
-                                                                      ▲
-DEM ─────────────────────────────────────────────────────────────────┘
-       (slope filtering only; never a model input)
+```mermaid
+flowchart LR
+    S[Sentinel-1 SAR] --> L[Dataset loader]
+    O[Sentinel-2 optical on Sen1Floods11] --> L
+    L --> M[Segmentation network]
+    M --> P[Pixel logits]
+    P --> T[Sigmoid and threshold at 0.5]
+    T --> E[Raw mask E0]
+    E --> A[Independent spatial variants E1, E2, E3]
+    E --> B[DEM alone E4]
+    E --> C[Median then opening then size filter E5]
+    C --> F[E5 plus slope filter E6]
+    D[Aligned DEM] --> G[Slope in degrees]
+    G --> B
+    G --> F
+    P --> X[SHAP attribution of mean pre-sigmoid logit]
+    R[Valid labelled flood region] --> X
 ```
 
-The diagram describes the documented research design, not a claim that pipeline code is present. Data flow and implementation details are pending verification.
+**DEM enters after inference in the main experiment.** Both loaders read elevation tiles alongside imagery. The network receives imagery alone. A separate [Sen1Floods11 ablation](DEM_INPUT.md) can append normalized elevation with `--dem_input`. That option is off by default and excluded from the table above.
 
-## Datasets
+- **U-Net** provides a convolutional encoder-decoder baseline with skip connections.
+- **Swin-U-Net** uses a hierarchical transformer with shifted-window attention.
+- **UltraLight VM-UNet** compares a parallel vision Mamba design. It needs a separate CUDA environment. See [model sources](docs/models.md).
 
-| Dataset | Documented model inputs | Notes |
-|---|---:|---|
-| Sen1Floods11 | 15 channels: 13 Sentinel-2 optical + 2 Sentinel-1 SAR | Copernicus DEM GLO-30 is used only in post-processing. |
-| STURM-Flood | 2 released channels: `channel_0`, `channel_1` | Their polarization identities are not assumed. SRTM is used only in post-processing. |
+## Data and preprocessing
 
-Dataset provenance, exact versions, access instructions, licensing, split definitions, and preprocessing specifics require verification. Do not place datasets in this repository.
+| Official source | Native model input | Train / validation / test |
+| --- | --- | --- |
+| [Sen1Floods11](https://github.com/cloudtostreet/Sen1Floods11) | 13 Sentinel-2 bands followed by 2 Sentinel-1 bands, standardized per band | 251 / 86 / 89 |
+| [STURM-Flood](https://zenodo.org/records/12748983) | 2 Sentinel-1 channels in released order, converted to float32 without rescaling | 15,117 / 3,243 / 3,242 |
 
-## Preprocessing
+The counts describe the local cleaned splits. Follow the [tile layout and normalization guide](docs/datasets.md) before training. The raw downloads require additional preparation. This repository does not contain the original cleaner, split manifests, DEM alignment process, imagery or trained weights.
 
-Input-channel counts and identities are documented above. The exact resizing/cropping, scaling, nodata masking, geospatial alignment, mask encoding, and data split procedures are **pending verification** from the original source and dataset manifests. No augmentation was used in the final experiments.
+## Scope and reproducibility
 
-## Models
+The native comparison uses the best validation flood IoU checkpoint for each model and dataset. The separate [cross-dataset protocol](docs/methodology.md#cross-dataset-study) uses two radar channels in both domains. The native table excludes transfer and DEM-input ablation scores.
 
-- **U-Net:** baseline segmentation model.
-- **Swin-U-Net:** proposed model.
-- **UltraLight VM-UNet:** Parallel Vision Mamba model.
+Sen1Floods11 splits share flood events, so these scores cannot establish performance on entirely unseen events. Validation and test also differ in how they mask invalid pixels during combined filtering. See [limitations and missing artifacts](docs/reproducibility.md) before interpreting the results or attempting replication. This checkout alone cannot reproduce the full study.
 
-Architecture variants, implementation sources, parameter counts, pretrained weights, and model-specific settings are pending verification. No model implementations are included in this documentation-only repository state.
+## Set up and test
 
-## Final training configuration
+Use Python 3.11 from the repository root. The local CPU checks used Python 3.11.16. Install a [PyTorch build](https://pytorch.org/get-started/locally/) appropriate for your hardware. The commands below use the default pip build.
 
-| Setting | Value |
-|---|---|
-| Random seed | 42 |
-| Maximum epochs | 50 |
-| Optimizer | AdamW |
-| Learning rate | 0.0001 |
-| Weight decay | 0.00001 |
-| Loss | 0.5 Masked BCEWithLogits + 0.5 Masked Dice |
-| Scheduler | ReduceLROnPlateau |
-| Gradient clipping | 1.0 |
-| Batch size | 1 (Sen1Floods11); 4 (STURM-Flood) |
-| Data augmentation | None in final experiments |
-| Best checkpoint selection | Validation Flood IoU |
-
-Scheduler parameters, loss reduction details, thresholding, validation cadence, and checkpoint tie-breaking are pending verification.
-
-## DEM-based post-processing
-
-| Experiment | Operation |
-|---|---|
-| E0 | Raw prediction |
-| E1 | Median filtering |
-| E2 | Morphological opening |
-| E3 | Small-object removal |
-| E4 | DEM slope filtering |
-| E5 | Median + opening + small-object removal |
-| E6 | E5 + DEM filter |
-
-Median and opening kernels are 3×3 for Sen1Floods11 and 5×5 for STURM-Flood. Connected components use 8-connectivity. Minimum object size is 4 pixels for Sen1Floods11 and 64 pixels for STURM-Flood. The DEM source is Copernicus DEM GLO-30 for Sen1Floods11 and SRTM for STURM-Flood; the slope threshold is 20°. DEM is exclusively a post-processing source, never a model input. See [post-processing methodology](docs/postprocessing.md). Exact slope computation, edge/nodata handling, and operation order within combined variants are pending verification.
-
-Post-processing may reduce false positives, but can also remove valid flooded regions.
-
-## Explainability
-
-The specified method is SHAP `GradientExplainer`. It is intended to explain model outputs with respect to model input imagery. Background/reference sample selection, explained output target, spatial aggregation, color scaling, and generated figures are pending verification. See [explainability methodology](docs/explainability.md).
-
-## Experimental results
-
-The following are verified **native E0 (pre-post-processing)** results supplied for this project. Values are reported as provided; no confusion-matrix counts are inferred.
-
-### Sen1Floods11
-
-| Metric | U-Net | Swin-U-Net | UltraLight VM-UNet |
-|---|---:|---:|---:|
-| Flood IoU | 0.8247 | **0.8419** | 0.7927 |
-| Background IoU | 0.9729 | **0.9765** | 0.9689 |
-| mIoU | 0.8988 | **0.9092** | 0.8808 |
-| Precision | 0.9049 | **0.9406** | 0.9211 |
-| Recall | **0.9030** | 0.8893 | 0.8504 |
-| F1 | 0.9040 | **0.9142** | 0.8844 |
-
-Swin-U-Net achieved the highest Flood IoU on Sen1Floods11 (0.8419).
-
-### STURM-Flood
-
-| Metric | U-Net | Swin-U-Net | UltraLight VM-UNet |
-|---|---:|---:|---:|
-| Flood IoU | **0.6411** | 0.6144 | 0.5979 |
-| Background IoU | **0.9028** | 0.8998 | 0.8952 |
-| mIoU | **0.7719** | 0.7571 | 0.7466 |
-| Precision | 0.7516 | **0.7653** | 0.7555 |
-| Recall | **0.8134** | 0.7570 | 0.7414 |
-| F1 | **0.7813** | 0.7611 | 0.7484 |
-
-U-Net achieved the highest Flood IoU on STURM-Flood (0.6411). Swin-U-Net had the highest precision (0.7653) there, despite not having the highest Flood IoU.
-
-Definitions and interpretation notes are in [results and metrics](docs/results.md). Test/validation evaluation protocol and aggregation method remain pending verification.
-
-## Evaluation metrics
-
-Reported metrics are Flood IoU, Background IoU, mean IoU (mIoU), precision, recall, and F1. Metric equations, masking and averaging conventions, and decision threshold should be verified against the implementation before reproducing results. No TP, TN, FP, or FN counts are available in the supplied information.
-
-## Technologies
-
-The project information identifies deep learning, satellite remote sensing, SHAP, and DEM-derived terrain analysis. Specific programming language versions, frameworks, geospatial libraries, and dependency versions are **pending verification**; no package list is asserted here.
-
-## Repository structure
-
-```text
-.
-├── configs/                   # Experiment configuration (to be added/verified)
-├── docs/                      # Research documentation
-├── figures/                   # Reviewed figures (to be added)
-├── notebooks/                 # Analysis notebooks (to be added)
-├── results/
-│   ├── comparisons/           # Model and experiment comparisons
-│   ├── metrics/               # Compact metric tables
-│   └── visualizations/        # Prediction and explanation outputs
-├── scripts/                   # Reproducible utility scripts (to be added)
-└── src/
-    ├── evaluation/
-    ├── explainability/
-    ├── models/
-    ├── postprocessing/
-    ├── preprocessing/
-    └── training/
+```sh
+python -m venv .venv
 ```
 
-Empty folders are retained with `.gitkeep` placeholders. No source code or generated results are claimed to exist yet.
+Activate with `.\.venv\Scripts\Activate.ps1` in PowerShell or `source .venv/bin/activate` in Bash.
 
-## Installation
+```sh
+python -m pip install -r requirements.txt
+python -m pip check
+python -m unittest discover -s tests -v
+```
 
-**Unverified: installation is not currently reproducible from this repository.** No dependency manifest, verified environment specification, or source code has been supplied. Do not treat generic framework installation commands as the project setup. Add a tested environment/requirements file after checking the original university-computer code and package versions.
+Tests use synthetic rasters and model forward passes. Integration checks skip when local datasets, a specific checkpoint or CUDA/Mamba are unavailable. The [historical CUDA 12.8 snapshot](requirements-xai-floodnet.txt) is separate from the direct dependencies. For UltraLight, follow the [optional setup](docs/models.md).
 
-## Reproducibility notes
+## Run the pipeline
 
-- Final experiment settings and the supplied E0 metrics are recorded here.
-- The final runs used random seed 42 and no data augmentation.
-- DEM participates only in post-processing.
-- Best checkpoints were selected using validation Flood IoU.
-- Documented dataset sample counts are available; the original split manifests and split-generation protocol still require verification. Source revisions, software versions, hardware, deterministic settings, and run logs must also be recorded from the original experiments before claiming full reproducibility.
-- Documented software environment versions, when added, are not necessarily the exact environment used in the original final training runs.
-- Dataset files and large model checkpoints are intentionally not included.
+Use a fresh output directory and trusted checkpoints only. Examples use the historical run IDs required by the reporting and frozen-parameter scripts. Reusing an existing ID can overwrite artifacts. Run these commands in a clean checkout with prepared data.
 
-## Relevant UN Sustainable Development Goals
+### 1. Train
 
-The work is relevant to **SDG 11: Sustainable Cities and Communities** through flood-risk awareness and **SDG 13: Climate Action** through tools that may support climate-related disaster assessment. This is a potential research contribution, not a claim of demonstrated operational impact.
+```sh
+python train.py --dataset sen1floods11 --root datasets/clean/Sen1Floods11_Clean --batch_size 1 --run_name paper_final_gpu_v1
+python train_swin_unet.py --dataset sen1floods11 --root datasets/clean/Sen1Floods11_Clean --batch_size 1 --run_name paper_final_gpu_v1
+python train_ultralight_vm_unet.py --dataset sen1floods11 --root datasets/clean/Sen1Floods11_Clean --batch_size 1 --run_name ultralight_final_gpu_v1
+```
 
-## Limitations
+For STURM-Flood substitute `--dataset sturmflood --root datasets/clean/STURM-FLOOD-Clean --batch_size 4`. The shared [configuration](configs/training.yaml) defaults to 4. The Sen1Floods11 override matters. Optional `--augmentation` applies paired flips and right-angle rotations to native Sen1Floods11 training samples only. It was disabled for the main comparison.
 
-- Only author-supplied native E0 metric values are available; no uncertainty estimates, per-event breakdowns, or post-processing results were supplied.
-- Cross-dataset metrics differ, but the supplied information does not establish a controlled cross-dataset generalization protocol.
-- Terrain filtering can suppress true flood pixels, especially where steep flooded terrain or DEM errors occur.
-- SHAP explanations describe model behavior under a chosen explainer setup and do not by themselves establish causal reasoning.
-- Implementation, data provenance, and evaluation details remain pending verification.
+### 2. Evaluate each trained model
 
-## Future work
+```sh
+python evaluate.py --dataset sen1floods11 --model unet --run_name paper_final_gpu_v1 --split validation --batch_size 1
+python evaluate.py --dataset sen1floods11 --model unet --run_name paper_final_gpu_v1 --split test --batch_size 1
+```
 
-Add the original implementation and verified environment; document dataset versions, splits, and preprocessing; publish post-processing ablations and SHAP visualizations; assess event-level and cross-dataset generalization; and report uncertainty and failure cases. Any future result should include its evaluation protocol and provenance.
+Repeat both commands with `--model swin_unet`. Use `--model ultralight_vm_unet --run_name ultralight_final_gpu_v1` for the third network. Checkpoints, prediction manifests and metrics live under `outputs/<model>/<dataset>/<run>/`. For a separate two-channel transfer study see `python cross_dataset.py --help` and the [protocol](docs/methodology.md).
 
-## Author and acknowledgments
+### 3. Calibrate on validation and apply to test
 
-**Author:** Liqa Mohammad Radwan Dumairi
+```sh
+python -m postprocessing.calibrate_postprocessing --dataset sen1floods11 --run-name paper_final_gpu_v1
+python -m postprocessing.apply_postprocessing_test --dataset sen1floods11 --run-name paper_final_gpu_v1
+```
 
-**Acknowledgments:** Pending confirmation of advisors, institutions, dataset citations, and other contributions. Dataset citations and license notices should be added after checking their authoritative sources and terms. No repository license is included pending review of third-party code and dataset licensing.
+Calibration requires both U-Net and Swin-U-Net validation predictions. The second command checks the selected parameters against a frozen contract and can reject a new run that selects different values. See [terrain filtering and UltraLight transfer](docs/postprocessing.md).
+
+### 4. Explain a model score
+
+```sh
+python -m xai.run_final_shap --dataset sen1floods11 --model unet --run_name paper_final_gpu_v1 --mode smoke --device cpu
+```
+
+This requires the best checkpoint and saved test evaluation. SHAP explains the **mean raw pre-sigmoid flood logit over the valid ground-truth flood region of interest (ROI)**. Binary predictions, IoU and DEM filtering decisions are outside this target. Smoke mode explains one eligible tile. Full mode can be expensive. See [attribution protocol](docs/explainability.md).
+
+## Repository map and status
+
+| Location | Contents |
+| --- | --- |
+| `configs/`, `dataloaders/` | Paths, training settings, raster loading and optional augmentation |
+| `models/`, `losses/`, `training/` | Three networks, masked losses and shared trainer |
+| `evaluation/`, `postprocessing/`, `xai/` | Pixel metrics, E1–E6 filters and attribution scripts |
+| `tests/` | Unit and integration checks |
+| `docs/`, `results/metrics/`, [reporting](results/reporting/README.md) | Methods, reviewed aggregates and report generators |
+| `src/`, `scripts/`, `figures/`, `notebooks/` | Original repository placeholders. No notebooks are supplied. Use the commands above. |
+
+**Next work** includes publishing a reproducible raw-to-clean workflow and split identifiers subject to data permissions, validating a portable Mamba environment, and quantifying uncertainty by flood event. These experiments do not establish operational flood warning performance.
+
+## References and acknowledgements
+
+Thanks to the [Sen1Floods11 maintainers](https://github.com/cloudtostreet/Sen1Floods11), the [STURM-Flood authors](https://doi.org/10.1080/20964471.2025.2458714) and the developers of [SHAP](https://github.com/shap/shap). See [model references and third-party terms](docs/models.md). No project-wide license has been selected.

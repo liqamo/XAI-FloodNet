@@ -1,8 +1,6 @@
 # Experimental results
 
-## Scope and provenance
-
-The tables below contain the author-supplied verified **native E0 results before post-processing**. Evaluation split, aggregation convention, and run-to-run variability were not included in the supplied information and remain pending verification. Values are reproduced as provided. No TP, TN, FP, or FN counts are inferred.
+These native E0 values come from saved test evaluations at a sigmoid threshold of 0.5. The [aggregate table](../results/metrics/README.md) includes E0 through E6. The original repository rounded Sen1Floods11 U-Net F1 to 0.9040. Direct rounding of the saved 0.9039499887845363 gives 0.9039.
 
 ## Sen1Floods11
 
@@ -13,7 +11,7 @@ The tables below contain the author-supplied verified **native E0 results before
 | mIoU | 0.8988 | **0.9092** | 0.8808 |
 | Precision | 0.9049 | **0.9406** | 0.9211 |
 | Recall | **0.9030** | 0.8893 | 0.8504 |
-| F1 | 0.9040 | **0.9142** | 0.8844 |
+| F1 | 0.9039 | **0.9142** | 0.8844 |
 
 Swin-U-Net achieved the highest Flood IoU (0.8419).
 
@@ -32,8 +30,23 @@ U-Net achieved the highest Flood IoU (0.6411). Swin-U-Net's precision was highes
 
 ## Metric definitions
 
-For a binary flood class, common definitions are `IoU = TP / (TP + FP + FN)`, `precision = TP / (TP + FP)`, `recall = TP / (TP + FN)`, and `F1 = 2 × precision × recall / (precision + recall)`. Background IoU is computed for the background class under the same general IoU definition; mIoU commonly averages class IoUs. These are standard interpretations, not a verified description of the project's exact masking, zero-division, pixel aggregation, or averaging implementation. Confirm those details from source before reproducing values.
+For a binary flood class, the definitions are `IoU = TP / (TP + FP + FN)`, `precision = TP / (TP + FP)`, `recall = TP / (TP + FN)`, and `F1 = 2 × precision × recall / (precision + recall)`. Background IoU is computed for the background class as `TN / (TN + FP + FN)`. mIoU averages the two class IoUs. The [metric implementation](../evaluation/metric_core.py) pools valid-pixel counts over the split before computing each ratio. Zero denominators return zero.
 
-## Results not supplied
+## Filtering trade-off
 
-No post-processing E1–E6 metric table, SHAP result, confusion matrix, uncertainty estimate, per-event breakdown, or prediction visualization has been supplied. Do not describe any post-processing variant as an improvement based on the E0 results alone.
+The combined post-processing pipeline reduced false-positive counts across all six native evaluations, accompanied by lower recall and flood IoU. Adding DEM slope filtering after classical spatial processing produced further false-positive reductions, with a small IoU improvement observed only for UltraLight VM-UNet on STURM-Flood.
+
+For example, the full E0-to-E6 pipeline on STURM-Flood with Swin-U-Net removed 13.63% of false positives and lost 2.45 percentage points of recall.
+
+Each cell reads **E5 → E6**. Counts and flood IoU are transcribed directly from the [native CSV](../results/metrics/native_test.csv). The CSV’s delta columns use E0 as their reference.
+
+| Dataset | Model | False positives | True positives | Flood IoU |
+| --- | --- | ---: | ---: | ---: |
+| Sen1Floods11 | U-Net | 225952 → 225691 | 2297212 → 2296447 | 0.8227680491738516 → 0.8225709508444755 |
+| Sen1Floods11 | Swin-U-Net | 130045 → 129979 | 2242209 → 2241506 | 0.8316348595365385 → 0.8313944690068544 |
+| Sen1Floods11 | UltraLight VM-UNet | 176282 → 176062 | 2162982 → 2162487 | 0.7887235298643552 → 0.7886062936448344 |
+| STURM-Flood | U-Net | 2394400 → 2366633 | 7708077 → 7680120 | 0.6395924870705364 → 0.6387443812372767 |
+| STURM-Flood | Swin-U-Net | 1970552 → 1935795 | 7100179 → 7073324 | 0.6106264732067299 → 0.6101407072011679 |
+| STURM-Flood | UltraLight VM-UNet | 2207552 → 2156635 | 7053623 → 7026299 | 0.5945051605199155 → 0.594754565833676 |
+
+The slope filter removed some true positives in all six comparisons. Flood IoU declined in five. The [experiment definitions](postprocessing.md) distinguish this comparison from the complete E0-to-E6 pipeline. These single-run summaries provide no estimate of variability across seeds or events.

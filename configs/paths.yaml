@@ -1,0 +1,23 @@
+project_root: "."
+
+datasets:
+  sen1floods11:
+    raw: "datasets/raw/Sen1Floods11_Official"
+    clean: "datasets/clean/Sen1Floods11_Clean"
+    dem: "datasets/dem/Sen1Floods11_DEM"
+
+  sturmflood:
+    raw: "datasets/raw/STURM-FLOOD-DATASET"
+    clean: "datasets/clean/STURM-FLOOD-Clean"
+    dem: "datasets/dem/STURM_DEM"
+
+outputs:
+  root: "outputs"
+  checkpoints: "outputs/checkpoints"
+  predictions: "outputs/predictions"
+  metrics: "outputs/metrics"
+  figures: "outputs/figures"
+  samples: "outputs/samples"
+  logs: "outputs/logs"
+
+reports: "reports"

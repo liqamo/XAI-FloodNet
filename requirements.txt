@@ -1,0 +1,10 @@
+# Direct imports for the native U-Net and Swin workflows, SHAP and reporting.
+# Python 3.11. Install the PyTorch build for your hardware first.
+torch>=2.11,<3
+numpy==2.4.6
+PyYAML==6.0.3
+rasterio==1.4.4
+scipy==1.17.1
+matplotlib==3.11.1
+shap==0.51.0
+psutil==7.2.2
