@@ -26,4 +26,10 @@ datasets/clean/
 - **STURM-Flood** uses 128 × 128 tiles with two finite radar bands. The loader preserves released order and treats positive labels as flood. All pixels are valid. Do not infer polarization identities from channel indices.
 - **Terrain** requires a single-band aligned elevation raster even when the model uses imagery alone. Preserve CRS and affine metadata for slope estimation. The project documentation identifies Copernicus GLO-30 for Sen1Floods11 and SRTM for STURM-Flood.
 
-The local cleaning reports list 251/86/89 and 15,117/3,243/3,242 train/validation/test tiles respectively. A separate 15-tile Bolivia split is outside the main comparison. Both cleaning reports were marked pending finalization. Counts alone cannot reconstruct split membership. The original cleaner, alignment scripts and normalization provenance are unavailable in this checkout. For new experiments record the download revision, tile IDs, transformations and training statistics.
+## Historical splits and preprocessing
+
+Historical local cleaning reports list 251/86/89 training, validation and test tiles for Sen1Floods11 and 15,117/3,243/3,242 for STURM-Flood, in the same order. Both reports were marked pending finalization. A separate 15-tile Bolivia split is outside the main comparison. The original split manifests are absent, so counts alone cannot identify which tiles belonged to each split.
+
+The `normalization.json` structure above specifies what the Sen1Floods11 loader expects. It does not supply the original normalization values. Their provenance and the original raw-to-clean procedure are unavailable in this checkout.
+
+Slope estimation requires the DEM coordinate reference system (CRS) and affine transform. Those fields alone cannot establish that a tile reproduces the original DEM alignment. The original alignment scripts are unavailable. For new experiments record the download revision, tile IDs, transformations and training statistics.

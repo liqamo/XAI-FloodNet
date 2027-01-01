@@ -1,6 +1,8 @@
 # Experimental results
 
-These native E0 values come from saved test evaluations at a sigmoid threshold of 0.5. The [aggregate table](../results/metrics/README.md) includes E0 through E6. The original repository rounded Sen1Floods11 U-Net F1 to 0.9040. Direct rounding of the saved 0.9039499887845363 gives 0.9039.
+These native E0 values come from saved test evaluations at a sigmoid threshold of 0.5. The [aggregate CSV](../results/metrics/native_test.csv) contains all 42 native E0–E6 records. See the [metric provenance](../results/metrics/README.md) and [flood IoU tables](#flood-iou-by-variant).
+
+The original repository rounded Sen1Floods11 U-Net F1 to 0.9040. Direct rounding of the saved 0.9039499887845363 gives 0.9039.
 
 ## Sen1Floods11
 
@@ -31,6 +33,34 @@ U-Net achieved the highest Flood IoU (0.6411). Swin-U-Net's precision was highes
 ## Metric definitions
 
 For a binary flood class, the definitions are `IoU = TP / (TP + FP + FN)`, `precision = TP / (TP + FP)`, `recall = TP / (TP + FN)`, and `F1 = 2 × precision × recall / (precision + recall)`. Background IoU is computed for the background class as `TN / (TN + FP + FN)`. mIoU averages the two class IoUs. The [metric implementation](../evaluation/metric_core.py) pools valid-pixel counts over the split before computing each ratio. Zero denominators return zero.
+
+## Flood IoU by variant
+
+The tables reproduce the CSV’s `iou` values at their stored precision. [E1–E4](postprocessing.md) each start from E0. E5 combines the spatial filters and E6 adds slope filtering to E5.
+
+### Sen1Floods11 variants
+
+| Variant | U-Net | Swin-U-Net | UltraLight VM-UNet |
+| --- | ---: | ---: | ---: |
+| E0 | 0.8247342543996709 | 0.8419339889961983 | 0.792686514901432 |
+| E1 | 0.8238902912846202 | 0.8383458438418282 | 0.7915873268610956 |
+| E2 | 0.8238920052883195 | 0.8317920378302743 | 0.7890305306847031 |
+| E3 | 0.8247865438799988 | 0.841712066912675 | 0.7925939598559109 |
+| E4 | 0.8245309661810127 | 0.8416654275312401 | 0.792562462628498 |
+| E5 | 0.8227680491738516 | 0.8316348595365385 | 0.7887235298643552 |
+| E6 | 0.8225709508444755 | 0.8313944690068544 | 0.7886062936448344 |
+
+### STURM-Flood variants
+
+| Variant | U-Net | Swin-U-Net | UltraLight VM-UNet |
+| --- | ---: | ---: | ---: |
+| E0 | 0.6410531874705133 | 0.6143654528138429 | 0.5979180721088506 |
+| E1 | 0.6409610665968621 | 0.6172726778610896 | 0.5975286214571444 |
+| E2 | 0.6412365041088326 | 0.6087875214210532 | 0.5948523691811342 |
+| E3 | 0.6416165287739538 | 0.614175669256478 | 0.5972772488247664 |
+| E4 | 0.6403431179832164 | 0.6143091838176523 | 0.5983593800013978 |
+| E5 | 0.6395924870705364 | 0.6106264732067299 | 0.5945051605199155 |
+| E6 | 0.6387443812372767 | 0.6101407072011679 | 0.594754565833676 |
 
 ## Filtering trade-off
 
